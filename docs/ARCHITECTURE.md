@@ -1,7 +1,8 @@
 # Arquitectura — Velocity
 
 MVVM reactivo con Repository Pattern, offline-first. Expo SDK 58, Expo Router (`src/app/`), TypeScript estricto.
-**Entorno de desarrollo: Expo Go en Android e iOS** (sin Development Build, EAS ni emulador; decisión del 2026-12-03).
+**Entorno de desarrollo: Expo Go en Android e iOS** (sin Development Build ni emulador; decisión del 2026-12-03).
+**Entrega:** APK independiente de Android compilado con EAS Build, perfil `preview`, aprobado en la auditoría final (build `da0a5ca9-8219-451a-8005-2e82684018cf`, commit `bce70cf`; ver `RELEASE_READINESS.md`). El código es el mismo en ambos entornos.
 
 ## Decisión de almacenamiento protegido (2026-12-03)
 
@@ -117,7 +118,12 @@ Los parámetros `[id]` se validan en el ViewModel con `/^[A-Za-z0-9-]{1,64}$/` a
   - El archivo temporal se cifra y luego se borra.
   - Si falla el registro en el envío, se borra también el archivo cifrado.
   - Solo los metadatos de la foto se sincronizan.
-- **Limitación de Expo Go:** las propiedades del binario (manifiesto, ATS, ofuscación) son las de Expo Go, no las de Velocity. La revisión del binario propio requiere un build autorizado.
+- **Binario:**
+  - En Expo Go, las propiedades del binario (manifiesto, ATS, ofuscación) son las de Expo Go.
+  - El APK de entrega tiene manifiesto propio: paquete `edu.cop3655.velocity`, `allowBackup=false` y permisos bloqueados. Ver `RELEASE_READINESS.md` §1.
+  - El JavaScript va como bytecode Hermes, sin minificación R8/ProGuard.
+  - El APK compilado no se descompiló ni se inspeccionó en este repositorio.
+  - Amenazas de ingeniería inversa: `THREAT_MODEL.md` §3.2.
 
 ## Quote Studio (cotización comercial en PDF)
 - **Separación de datos:** `toCommercialQuote` (`domain/commercial-quote.ts`) construye el DTO comercial a partir de una **lista explícita de campos permitidos**: precios de venta por línea, subtotales por categoría, total, datos del cliente, ruta, especificaciones y condiciones. Nunca incluye costos, utilidad, margen, markup, notas internas, versión ni metadatos de sincronización. Pruebas: `commercial-quote.test.ts`.

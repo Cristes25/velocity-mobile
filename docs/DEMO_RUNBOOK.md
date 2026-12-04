@@ -1,5 +1,7 @@
 # Velocity — Guion de la demostración en vivo (7–10 min)
 
+> **Estado (2026-12-04):** según el autor, la defensa en vivo con este guion se realizó el 2026-12-04. Este documento se conserva como el guion preparado; no registra lo que ocurrió en la sesión.
+
 **Presentación:** viernes 4 de diciembre de 2026, 2:00 p. m.
 **Escenario (ficticio):** *Importadora Demo Pacífico* (Managua) solicita un **FCL 1×40HC de Shanghái a Corinto**. Todos los nombres, tarifas y cifras son sintéticos.
 

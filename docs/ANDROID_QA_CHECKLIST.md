@@ -1,5 +1,7 @@
 # Velocity — Lista de verificación en Android físico (APK)
 
+> **Estado de entrega (2026-12-04):** el APK de esta lista se compiló (EAS build `da0a5ca9-8219-451a-8005-2e82684018cf`, commit `bce70cf`) y el autor informa que se usó en la defensa en vivo. **Las columnas de resultados siguen vacías:** ninguna fila se registró en el repositorio, por lo que ningún resultado de esta lista debe citarse como verificado. Si existen notas, capturas o videos de la prueba, complételas aquí antes de citarlas.
+
 **Fecha prevista:** 2026-12-04, mañana. **Presentación:** 2:00 p. m.
 **Build:** APK de EAS, perfil `preview` (`eas.json`), paquete `edu.cop3655.velocity`, versión 1.0.0 (versionCode 1).
 **Backend:** `https://founder-armhole-twisty.ngrok-free.dev` (servidor de **desarrollo** en la PC + túnel ngrok).

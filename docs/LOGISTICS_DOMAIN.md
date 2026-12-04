@@ -1,5 +1,7 @@
 # Dominio logístico y motor de precios: Velocity (Fase 2, 2026-12-03)
 
+> **Nota de vigencia (2026-12-04):** documento de diseño de su fase. El diseño sigue vigente en `main` @ `bce70cf`. Las listas de verificación en dispositivo marcadas como *pendientes* no tienen resultados registrados en el repositorio. Las cifras de pruebas de este documento son de su fecha. El estado actual está en `RUBRIC_TRACEABILITY.md` (Estado de entrega).
+
 **Alcance:**
 - el modelo de servicios logísticos;
 - la validación de dominio;

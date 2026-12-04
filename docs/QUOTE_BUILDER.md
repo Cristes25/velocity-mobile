@@ -1,5 +1,7 @@
 # Quote Builder: Velocity (Fase 3, 2026-12-03)
 
+> **Nota de vigencia (2026-12-04):** documento de diseño de su fase. El diseño sigue vigente en `main` @ `bce70cf`. Las listas de verificación en dispositivo marcadas como *pendientes* no tienen resultados registrados en el repositorio. Las cifras de pruebas de este documento son de su fecha. El estado actual está en `RUBRIC_TRACEABILITY.md` (Estado de entrega).
+
 Editor profesional de cotizaciones. Usa el dominio de la Fase 2: precios, validación y servicios. La interfaz no tiene cálculos financieros propios.
 
 ## 1. Pantallas y componentes

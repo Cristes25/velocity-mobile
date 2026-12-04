@@ -2,6 +2,11 @@
 
 **Alcance:** autenticación, autorización, transporte y sincronización entre la app y el servidor de **desarrollo**. El cifrado local (SQLite con AES-256-GCM por registro, claves en SecureStore y evidencia fotográfica cifrada) se describe en `ARCHITECTURE.md` y no cambió en esta fase.
 
+**Documentos relacionados (2026-12-04):**
+- Modelo de amenazas consolidado (robo de datos locales, ingeniería inversa, deep links): `THREAT_MODEL.md`.
+- Barrido de secretos de la entrega: `FINAL_AUDIT.md` §7.
+- Recordatorio: el almacenamiento JSON del servidor (`server/data/state.json`) **no está cifrado en reposo** y solo es adecuado para la demostración académica con datos sintéticos.
+
 ## Hallazgos que motivaron la fase
 
 1. **URL del backend derivada de Metro (corregido en la fase anterior).** Con `expo start --tunnel` la app apuntaba a `*.exp.direct:4000`, un host que solo reenvía Metro. Ahora la URL es explícita: `EXPO_PUBLIC_SYNC_URL`.

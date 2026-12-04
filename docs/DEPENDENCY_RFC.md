@@ -152,7 +152,7 @@ jest, jest-expo, @types/jest, eslint y eslint-config-expo. No entran en el binar
 
 ### Infraestructura externa de desarrollo (no son dependencias de la app)
 - **ngrok (agente de túnel HTTPS):** se instala en la PC del desarrollador, no en el proyecto ni en el bundle.
-  - **No está instalado.** Su instalación y la cuenta quedan a cargo del usuario (`docs/SYNC_SETUP.md`).
+  - Lo instala y configura el usuario en su PC (`docs/SYNC_SETUP.md`). Para la entrega se usa un dominio fijo, declarado en `eas.json`.
   - **Riesgo:** publica el puerto 4000 en Internet. Por eso solo se usa después de añadir autenticación y autorización, y nunca se tunela el puerto de control 4001.
   - **Reversión:** detener el agente.
 - **@expo/ngrok:** Expo lo pide al usar `expo start --tunnel` para Metro. Es una herramienta de desarrollo de Expo, opcional; la alternativa es `--lan`.
@@ -163,7 +163,11 @@ Los gráficos se dibujan con `View`: barras y una barra segmentada proporcional.
 
 ## Inventario de dependencias existentes (plantilla)
 - **En uso:** expo, expo-router, react, react-native, react-native-screens, react-native-safe-area-context, expo-splash-screen, expo-status-bar, expo-font, expo-constants, expo-linking, expo-file-system y expo-symbols (íconos: SF Symbols en iOS, Material Symbols en Android; ya estaba en la plantilla).
-- **Sin uso:** @expo/ui, expo-glass-effect, expo-image (descartada para la galería por su caché en disco), expo-web-browser, expo-device, expo-system-ui, react-native-web, react-dom, reanimated, gesture-handler y worklets. Se revisarán en la Fase 4.
+- **Sin uso:** @expo/ui, expo-glass-effect, expo-image (descartada para la galería por su caché en disco), expo-web-browser, expo-device, expo-system-ui, react-native-web, react-dom, reanimated, gesture-handler y worklets.
+  - **Estado de entrega (2026-12-04):** siguen sin uso; ningún archivo de `src/` los importa.
+  - No se retiraron para no cambiar la configuración del APK ya compilado.
+  - Retirarlos queda como limpieza posterior, con `npm uninstall`, `npx expo-doctor` y una nueva compilación.
+  - `expo-linking` y `expo-constants` no se importan directamente: los requiere `expo-router`.
 
 ## Skills
 - **frontend-design:** origen `anthropics/skills`, hash fijado en `skills-lock.json`. Es solo guía de diseño, subordinada a CLAUDE.md.

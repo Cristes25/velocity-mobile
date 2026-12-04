@@ -5,10 +5,41 @@
 - **parcial:** el código existe y hay pruebas automáticas, pero falta evidencia en un dispositivo con Expo Go.
 - **verificado:** hay evidencia real del entorno indicado.
 
-**Última actualización:** 2026-12-03 (Fase 5, auditoría final). La tabla de esta primera sección es la evaluación vigente; las secciones siguientes conservan el historial de fases.
+**Última actualización:** 2026-12-04 (entrega). La sección **Estado de entrega** es la evaluación vigente. Las secciones posteriores, del 2026-12-03, se conservan como **historial** y sus resultados de verificación ya no son los actuales.
 **Decisión vigente:** Expo SQLite sin SQLCipher + AES-256-GCM por registro (expo-crypto) + SecureStore para las claves. Expo Go para desarrollo; APK independiente con EAS Build (perfil `preview`) para la entrega.
 
-## Evaluación final con evidencia (Fase 5, 2026-12-03)
+## Estado de entrega (2026-12-04)
+
+**Base:** `main` @ `bce70cf`. **APK:** EAS build `da0a5ca9-8219-451a-8005-2e82684018cf`, compilado desde `bce70cf` (comprobado con `eas build:view`). No se asigna nota.
+
+**Verificación reproducida hoy:** `tsc` 0 errores · ESLint 0 problemas · Jest **21 suites / 272 pruebas** aprobadas · expo-doctor **20/20** (detalle en `FINAL_AUDIT.md` §7).
+
+**Evidencia de dispositivo:** el autor informa que la defensa en vivo y la demostración de pérdida de red se realizaron el 2026-12-04. `ANDROID_QA_CHECKLIST.md` no tiene resultados registrados y no hay capturas ni videos en el repositorio. La columna *Dispositivo / en vivo* refleja exactamente eso.
+
+| Criterio (peso) | Requisito | Implementación (archivo → símbolo) | Prueba automática | Dispositivo / en vivo | Estado |
+|---|---|---|---|---|---|
+| **Navigation Graph & Screen States (25 %)** | Máquina Loading / Success / Error / Offline | `src/core/screen-state.ts` → `ScreenState`; `src/features/shared/local-data-view-model.ts` → `LocalDataViewModel`; `src/features/shared/local-state-screen.tsx`; `src/ui/components/states.tsx` | `presentation.test.ts`, `view-model.test.ts` | Defensa (informe del autor); sin captura | Implementado y probado; dispositivo no documentado |
+| | Grafo de navegación | `src/app/_layout.tsx` (Stack), `src/app/(tabs)/_layout.tsx` (`VelocityTabBar`), rutas `quote/*`, `shipment/*`, `analytics`, `+not-found` | Rutas tipadas (`typedRoutes`), `tsc` | Defensa (informe del autor) | Implementado |
+| | Desacoplamiento MVVM | `src/core/view-model.ts` → `ViewModel`; `src/core/use-view-model.ts` → `useViewModel`; `src/app-shell/services.ts` → `createAppServices` | `view-model.test.ts`, pruebas de ViewModels; auditoría de imports (`FINAL_AUDIT.md` §3) | n/a | Verificado (código y pruebas) |
+| | Estado de sincronización independiente | `src/features/shared/sync-status.ts` → `describeSync`; `src/data/sync/sync-engine.ts` → `SyncEngine` | `presentation.test.ts`, `sync-engine.test.ts` | Defensa (informe del autor) | Implementado y probado |
+| | Deep links validados | `ID_PATTERN` en cada ViewModel de detalle, edición, Quote Studio y cámara | `quote-editor-view-model.test.ts` (`../../etc`) | No documentado | Implementado y probado |
+| **Offline Sync & Memory Safety (20 %)** | Outbox transaccional | `src/data/local-store.ts` → `LocalStore` (`withExclusiveTransactionAsync`) | `local-store.test.ts` (rollback) | — | Verificado (integración local) |
+| | Sincronización autenticada, idempotente, ordenada, reintentos acotados, conflictos visibles | `SyncEngine.run`, `MAX_ATTEMPTS`, `backoffMs`, `resolveConflict`; `src/infrastructure/network/http-client.ts` → `HttpClient` (`Idempotency-Key`); `server/sync-server.js` | `sync-engine.test.ts`, `sync-server.test.ts`, `logistics-persistence.test.ts` (servidor HTTP real) | Caída de red en la defensa (informe del autor) | Verificado (integración local) |
+| | Reconexión y primer plano | `src/infrastructure/network/connectivity-service.ts` → `ConnectivityService`; `AppState` en `services.ts` | `sync-engine.test.ts` | Defensa (informe del autor) | Implementado |
+| | Liberación de recursos (rotación, segundo plano, salida) | `ViewModel.detach` / `track` / `beginRun`; `SyncEngine.stop`; `QuoteEditorViewModel.flushDraft` | `view-model.test.ts`, `quote-editor-view-model.test.ts` | Sin perfilado de memoria | Implementado y probado; fugas no medidas en el dispositivo |
+| | Cero excepciones de red sin manejar | `HttpClient` devuelve `Result` y nunca lanza | `http-client.test.ts` | — | Verificado (pruebas) |
+| **Mobile Security & KeyStore Audit (25 %)** | Datos comerciales cifrados | `src/infrastructure/security/data-cipher.ts` → `AesGcmCipher`, `sealJson`/`openJson` (AAD `tabla:id`). **Sin SQLCipher**; inventario de metadatos en `SECURITY.md` | `local-store.test.ts` (AES de Node, no el nativo) | No documentado | Implementado y probado en Node |
+| | Claves y tokens en KeyStore/Keychain | `src/infrastructure/storage/secure-kv.ts` (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`); `session-store.ts` → `SessionStore`; `database.ts` → `verifyOrInitKey` | `local-store.test.ts` (`KEY_LOST`, `KEY_MISMATCH`), `sync-engine.test.ts` | No documentado | Implementado y probado |
+| | Sin secretos; enrutamiento dinámico | `src/infrastructure/network/config.ts` → `resolveSyncServerConfig` | `config.test.ts`; barrido de archivos e historial (2026-12-04) | n/a | Verificado |
+| | Robo de datos locales e ingeniería inversa documentados | `SECURITY.md`, `THREAT_MODEL.md` (creado el 2026-12-04) | n/a | n/a | Documentado. Sin bloqueo propio de la app (V-05) |
+| | Backend: autenticación y autorización por organización | `server/lib/auth.js`, `server/sync-server.js` | `sync-server.test.ts` | n/a | Verificado (integración local) |
+| | Cámara segura | `src/features/shipments/evidence-camera-view-model.ts` → `EvidenceCameraViewModel`; `src/infrastructure/storage/encrypted-file-vault.ts` → `EncryptedFileVault` | `evidence-camera-view-model.test.ts` | No documentado | Implementado y probado |
+| | [DEPENDENCY RFC] | `DEPENDENCY_RFC.md` | n/a | n/a | Cumplido |
+| **Functional Community Mobile Solution (20 %)** | Necesidad comunitaria y dominio logístico | `src/domain/*` (`priceQuote`, `validateForIssue`, `toCommercialQuote`, `shipmentIdForQuote`, `profitabilityByService`) | 10 suites de dominio + `commercial-integration.test.ts` | — | Verificado (pruebas) |
+| | App desplegada en el dispositivo | APK EAS `da0a5ca9…` (`eas.json` perfil `preview`) | expo-doctor 20/20 | Compilado y comprobado en EAS; ejecución en el dispositivo según informe del autor | Build verificado; ejecución no documentada |
+| **Live Defense & Offline Drop Demo (10 %)** | Demostración en pizarra de pérdida de red | `DEMO_RUNBOOK.md`; puerto de control `4001` | n/a | Realizada el 2026-12-04 (informe del autor) | Realizada (sin registro en el repositorio) |
+
+## Evaluación final con evidencia (Fase 5, 2026-12-03) — histórica
 
 Criterios y pesos comprobados contra `docs/Mobile_Development_Final_Project_Specification.pdf` §6.0: 25 / 20 / 25 / 20 / 10. **Coinciden.**
 
@@ -149,7 +180,7 @@ Las pruebas de datos usan SQLite real (`node:sqlite`) y AES-GCM de `node:crypto`
 | Controles de demostración no expuestos por el túnel | Puerto 4001 en loopback | `sync-server.test.ts` y prueba de humo | verificado (local) |
 | Sincronización autenticada desde el iPhone por HTTPS (ngrok) | `docs/SYNC_SETUP.md` | **Pendiente:** requiere instalar ngrok, crear la cuenta y probar en el dispositivo | pendiente |
 | Revisión del binario propio (manifiesto, ofuscación) | No aplica en Expo Go | Requiere un build autorizado | pendiente |
-| Modelo de amenazas | `docs/THREAT_MODEL.md` (Fase 4) | — | pendiente |
+| Modelo de amenazas | `docs/THREAT_MODEL.md` | Creado el 2026-12-04 (consolida `SECURITY.md` y `FINAL_AUDIT.md`) | documentado |
 | **Functional Community Mobile Solution (20%)** | | | |
 | Utilidad, margen y markup con monedas explícitas | `domain/money.ts`, `pricing.ts`, `quote-rules.ts` | Pruebas unitarias pasan | verificado (unitario) |
 | Modalidades aéreo, marítimo, terrestre y local | `domain/entities.ts`, editor | `quote-rules.test.ts` | verificado (unitario) |

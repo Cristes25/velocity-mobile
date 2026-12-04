@@ -1,7 +1,16 @@
 # Velocity — Preparación del APK de Android (EAS Build)
 
+> **Estado vigente (2026-12-04):** los pasos de §5 ya se ejecutaron.
+> - Commits `f90269a` (correcciones de la auditoría) y `bce70cf` (`eas init`), publicados en `origin/main`.
+> - APK compilado en EAS: **https://expo.dev/accounts/beannie/projects/velocity-mobile/builds/da0a5ca9-8219-451a-8005-2e82684018cf**
+> - Comprobado con `eas build:view`: `FINISHED`, Android, perfil `preview` (`INTERNAL`, APK), 1.0.0 / versionCode 1, SDK 58.0.0, commit `bce70cf`, terminado el 2026-12-04 05:34 UTC.
+> - El autor informa que el APK se usó en la defensa en vivo del 2026-12-04.
+> - Los resultados de `ANDROID_QA_CHECKLIST.md` **no están registrados** en el repositorio.
+>
+> El resto de este documento es el registro **histórico** de la preparación del 2026-12-03.
+
 **Fecha:** 2026-12-03. **Dictamen:** **CONDITIONAL GO FOR BUILD** (ver §6).
-Nada de lo siguiente se ha ejecutado: no hay commit, push, build remoto ni instalación.
+En la fecha de este registro nada de lo siguiente se había ejecutado: no había commit, push, build remoto ni instalación.
 
 ## 1. Configuración verificada
 

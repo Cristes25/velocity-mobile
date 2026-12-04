@@ -4,6 +4,8 @@
 >
 > En producción, este servidor se reemplazaría por un backend administrado, con TLS propio, base de datos, copias de seguridad, monitoreo y un proveedor de identidad. Eso queda fuera del alcance de la entrega.
 
+> **APK de entrega:** en el APK la URL no sale de `.env.local`. Se incrusta al compilar desde `eas.json` (`build.preview.env.EXPO_PUBLIC_SYNC_URL`). Para que el APK sincronice, el túnel debe publicarse en **ese mismo dominio** (pasos 3 y 4). Si cambia el dominio, hay que recompilar. Metro no interviene en el APK.
+
 ## Tres conexiones independientes
 
 | Conexión | Para qué | Cómo se abre |
@@ -16,7 +18,7 @@ La app **nunca** deduce la URL del backend a partir de Metro. Solo usa `EXPO_PUB
 
 ## 1. Preparar ngrok (una sola vez)
 
-ngrok es software externo y **no está instalado** en esta máquina. Instalarlo y crear la cuenta le corresponde a usted:
+ngrok es software externo: no forma parte del proyecto ni del bundle. Instalarlo y crear la cuenta le corresponde a usted. Para la entrega ya se configuró un dominio fijo, el de `eas.json`.
 
 ```powershell
 # Opción A: winget (paquete oficial de ngrok)

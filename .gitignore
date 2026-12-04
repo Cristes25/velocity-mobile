@@ -44,3 +44,13 @@ example
 
 # demo sync server data
 server/data/
+
+# local databases, build artifacts and test coverage (never commit)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.apk
+*.aab
+coverage/
