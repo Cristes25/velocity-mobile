@@ -6,26 +6,40 @@ import type { ConnectivityState } from '@/infrastructure/network/connectivity-se
 export type LocalDataState<T> = ScreenState<T> & { readonly refreshing: boolean };
 
 /**
- * Local-first screen: data always comes from the encrypted database, so it is
- * available offline. Connectivity only decides whether the state is reported
- * as `success` or `offline` (with the same data).
+ * Local-first screen: data always comes from protected local storage, so it is
+ * available offline. Connectivity only decides whether the state is reported as
+ * `success` or `offline` (same data). Any committed local change (user edits,
+ * sync acknowledgements, pulled server data) triggers a reload.
  */
 export abstract class LocalDataViewModel<T> extends ViewModel<LocalDataState<T>> {
   private data: T | null = null;
 
-  constructor(private readonly connectivity: Observable<ConnectivityState>) {
+  constructor(
+    private readonly connectivity: Observable<ConnectivityState>,
+    private readonly changes?: Observable<number>,
+  ) {
     super({ ...loading<T>(), refreshing: false });
   }
 
   protected abstract load(): Promise<T>;
 
+  /** Message for load failures; subclasses can specialize (e.g. invalid deep link). */
+  protected describeError(_error: unknown): { message: string; retryable: boolean } {
+    return { message: 'No se pudieron leer los datos protegidos del dispositivo. Intente de nuevo.', retryable: true };
+  }
+
   protected onAttach(): void {
     this.track(this.connectivity.subscribe(() => this.publish(false)));
+    if (this.changes) this.track(this.changes.subscribe(() => void this.reload(false)));
     void this.reload(false);
   }
 
   refresh(): void {
     void this.reload(true);
+  }
+
+  protected get currentData(): T | null {
+    return this.data;
   }
 
   private async reload(isRefresh: boolean): Promise<void> {
@@ -36,16 +50,14 @@ export abstract class LocalDataViewModel<T> extends ViewModel<LocalDataState<T>>
       if (!run.isCurrent()) return;
       this.data = data;
       this.publish(false);
-    } catch {
+    } catch (error) {
       if (!run.isCurrent()) return;
-      this.emit({
-        ...failure<T>('No se pudieron leer los datos locales. Intente de nuevo.'),
-        refreshing: false,
-      });
+      const { message, retryable } = this.describeError(error);
+      this.emit({ ...failure<T>(message, retryable), refreshing: false });
     }
   }
 
-  private publish(refreshing: boolean): void {
+  protected publish(refreshing: boolean): void {
     if (this.data === null) return;
     const isOffline = this.connectivity.getState().isConnected === false;
     const base = isOffline ? offline(this.data) : success(this.data);

@@ -8,7 +8,8 @@
     "scheme": "velocity",
     "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "edu.cop3655.velocity"
     },
     "android": {
       "package": "edu.cop3655.velocity",
@@ -42,12 +43,6 @@
         }
       ],
       [
-        "expo-sqlite",
-        {
-          "useSQLCipher": true
-        }
-      ],
-      [
         "expo-secure-store",
         {
           "configureAndroidBackup": false,
@@ -62,17 +57,7 @@
           "recordAudioAndroid": false
         }
       ],
-      [
-        "expo-font",
-        {
-          "fonts": [
-            "./node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
-            "./node_modules/@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf",
-            "./node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf",
-            "./node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf"
-          ]
-        }
-      ]
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true,

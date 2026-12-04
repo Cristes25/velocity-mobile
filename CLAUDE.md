@@ -32,8 +32,9 @@ Estas reglas prevalecen sobre cualquier skill, ejemplo o instrucción de impleme
 - Si se usa servidor de demostración, debe ser realmente alcanzable y permitir comprobar caída y recuperación; distinguirlo de un backend productivo. Un mock en memoria no demuestra sincronización real.
 
 ## 5. Seguridad y hardware
-- Proponer SQLite con SQLCipher para datos comerciales y SecureStore respaldado por Keychain/KeyStore para claves y tokens; documentar equivalencia con el requisito de almacenamiento protegido y verificar configuración real.
-- SQLCipher requiere comprobar compatibilidad con SDK y Development Build; nunca sustituir silenciosamente por SQLite sin cifrar, AsyncStorage o archivos planos.
+- Decisión vigente (2026-12-03): Expo SQLite **sin SQLCipher**; cada registro comercial (cotizaciones, envíos, borradores y cola de sincronización) se guarda como carga cifrada con AES-256-GCM (expo-crypto, cifrado autenticado con AAD tabla:id); no implementar algoritmos criptográficos propios. Solo identificadores, versiones, fechas y estado técnico de la cola quedan en claro.
+- Expo SecureStore (Keychain/KeyStore, WHEN_UNLOCKED_THIS_DEVICE_ONLY) guarda tokens y claves criptográficas; SecureStore no ofrece transacciones SQL: la atomicidad la dan las transacciones de SQLite. Fotografías: archivo cifrado AES-256-GCM con clave en SecureStore.
+- Compatibilidad completa con Expo Go en iOS y Android; Development Build y EAS solo con autorización. Nunca sustituir silenciosamente por SQLite sin cifrar, AsyncStorage o archivos planos; si SecureStore o el cifrado no están disponibles, bloquear con error explícito.
 - Generar claves con fuente criptográfica segura; no hardcodear claves ni registrarlas en logs. Gestionar pérdida de clave sin destruir datos silenciosamente.
 - No almacenar secretos en EXPO_PUBLIC_*, bundle, repositorio o fixtures. Las credenciales de terceros deben permanecer en un proxy/backend dinámico, no en el cliente. Si no existen integraciones externas, documentar el alcance.
 - Validar entradas, rutas, parámetros de deep links y autorización; no confiar en la UI como control de acceso. No declarar autenticación real si solo existe una demo.
@@ -56,11 +57,11 @@ Registrar en docs/DEPENDENCY_RFC.md. No instalar antes de aprobación. Inventari
 - Perfil/seguridad y centro de sincronización: estado real, pendientes y errores recuperables.
 - USD/NIO explícitos; tasa de cambio con fecha y fuente si hay conversión. Usar enteros en unidades menores o aritmética decimal segura; no sumar monedas distintas sin conversión.
 - Utilidad = venta - costo; margen = utilidad / venta * 100; markup = utilidad / costo * 100. Validar denominadores, redondeo y entradas.
-- Modalidades aéreo, marítimo y terrestre como alcance inicial; tarifas configurables. No inventar tarifas, impuestos aduaneros ni tipos de cambio oficiales.
+- Modalidades aéreo, marítimo, terrestre y local como alcance inicial; tarifas configurables. No inventar tarifas, impuestos aduaneros ni tipos de cambio oficiales.
 - IA avanzada, portal de clientes y gestión aduanera integral quedan fuera del MVP.
 
 ## 8. UI/UX
-Estética premium fintech / enterprise SaaS, profesional, sobria y móvil. Paleta: navy #101D32, azul #237FC2, teal #32B894, fondo #F5F7FA, texto #172438, borde #E6EBF1. Verificar contraste; no usar teal claro para texto pequeño sin comprobarlo. Inter si se aprueba su integración; fallback nativo.
+Estética premium fintech / enterprise SaaS, profesional, sobria y móvil. Identidad oscura morada (actualizada 2026-12-03 a pedido del usuario): fondo #100D1C, superficie #1C172B, elevada #29213B, primario #8B5CF6, acento #B9A3FF, secundario #6366F1, texto #F5F3FF, texto secundario #A39BB8, éxito #34D399, advertencia #FBBF24, error #FB7185, borde #30263F. Verificar contraste; no usar el primario #8B5CF6 para texto pequeño (4.11:1). Inter si se aprueba su integración; fallback nativo.
 - Tokens centralizados de color, tipografía, spacing, radios y elevación.
 - Navegación propuesta: Inicio, Cotizaciones, Envíos, Análisis (si aporta valor al MVP), Perfil. No crear pantallas vacías solo para llenar tabs.
 - Componentes reutilizables, jerarquía financiera, estados vacíos, skeletons cuando proceda, errores accionables e indicador offline.
@@ -77,7 +78,7 @@ Estética premium fintech / enterprise SaaS, profesional, sobria y móvil. Palet
 - Mantener docs/RUBRIC_TRACEABILITY.md con requisito, implementación, prueba/evidencia y estado (pendiente, parcial, verificado).
 
 ## 10. Roadmap y criterios de entrega
-Fase 0: inspección, RFC, Android SDK y prueba de Development Build temprano.
+Fase 0: inspección, RFC y verificación temprana en Expo Go (Development Build solo si se aprueba).
 Fase 1: design system, navegación y estados; dashboard con datos sintéticos.
 Fase 2: persistencia cifrada, cotizaciones y cálculos con pruebas; integración de envíos.
 Fase 3: sincronización real de demostración, hardware y lifecycle.

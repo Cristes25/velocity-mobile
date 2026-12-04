@@ -1,9 +1,10 @@
 import { ViewModel } from '@/core/view-model';
-import { openEncryptedDatabase } from '@/infrastructure/db/encrypted-database';
+import { openProtectedStorage } from '@/infrastructure/db/database';
 import {
   StorageSecurityError,
   type StorageSecurityErrorCode,
 } from '@/infrastructure/security/storage-security-error';
+import { expoSecureKeyValue, isSecureStoreAvailable } from '@/infrastructure/storage/secure-kv';
 
 import { type AppServices, createAppServices } from './services';
 
@@ -17,7 +18,10 @@ export type BootstrapState =
       readonly retryable: boolean;
     };
 
-/** Opens encrypted storage before any screen can read data. Fails closed. */
+/**
+ * Opens the database and the data key before any screen can read data.
+ * Fails closed: without the KeyStore/Keychain key nothing is read or written.
+ */
 export class BootstrapViewModel extends ViewModel<BootstrapState> {
   private services: AppServices | null = null;
 
@@ -37,12 +41,20 @@ export class BootstrapViewModel extends ViewModel<BootstrapState> {
   private async start(): Promise<void> {
     const run = this.beginRun();
     try {
-      const { db, report } = await openEncryptedDatabase();
-      const services = createAppServices(db, report);
+      let available = false;
+      try {
+        available = await isSecureStoreAvailable();
+      } catch {
+        available = false;
+      }
+      if (!available) throw new StorageSecurityError('KEYSTORE_UNAVAILABLE');
+
+      const opened = await openProtectedStorage(expoSecureKeyValue);
       if (!run.isCurrent()) {
-        await services.dispose();
+        await opened.db.closeAsync();
         return;
       }
+      const services = createAppServices(opened);
       this.services = services;
       this.emit({ status: 'ready', services });
     } catch (error) {
@@ -55,12 +67,7 @@ export class BootstrapViewModel extends ViewModel<BootstrapState> {
           retryable: error.code === 'KEYSTORE_UNAVAILABLE',
         });
       } else {
-        this.emit({
-          status: 'error',
-          code: 'UNKNOWN',
-          message: 'No se pudo abrir el almacenamiento local cifrado.',
-          retryable: true,
-        });
+        this.emit({ status: 'error', code: 'UNKNOWN', message: 'No se pudo abrir el almacenamiento protegido.', retryable: true });
       }
     }
   }

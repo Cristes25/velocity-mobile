@@ -10,12 +10,21 @@ export type NetworkErrorKind =
   | 'unreachable'
   | 'http'
   | 'conflict'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'rate_limited'
+  /** 5xx: the server was reached but failed. */
+  | 'server'
   | 'invalid_response';
 
 export interface NetworkError {
   readonly kind: NetworkErrorKind;
   readonly status?: number;
   readonly message: string;
+  /** Parsed JSON body for 409 responses (server's current version). */
+  readonly body?: unknown;
+  /** Seconds suggested by Retry-After (429). */
+  readonly retryAfterSec?: number;
 }
 
 export type Result<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: NetworkError };
@@ -32,7 +41,10 @@ export interface RequestOptions {
 const DEFAULT_TIMEOUT_MS = 8000;
 
 export class HttpClient {
-  constructor(private readonly baseUrl: string) {}
+  constructor(
+    private readonly baseUrl: string,
+    private readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init),
+  ) {}
 
   async request<T>(path: string, options: RequestOptions = {}): Promise<Result<T>> {
     if (!path.startsWith('/')) {
@@ -54,8 +66,11 @@ export class HttpClient {
       if (options.body !== undefined) headers['Content-Type'] = 'application/json';
       if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
       if (options.token) headers.Authorization = `Bearer ${options.token}`;
+      // Development tunnels (ngrok) may answer browser-like clients with an HTML
+      // interstitial; this header asks for the API response instead. Harmless elsewhere.
+      headers['ngrok-skip-browser-warning'] = '1';
 
-      const response = await fetch(`${this.baseUrl}${path}`, {
+      const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
         method: options.method ?? 'GET',
         headers,
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
@@ -63,7 +78,34 @@ export class HttpClient {
       });
 
       if (response.status === 409) {
-        return { ok: false, error: { kind: 'conflict', status: 409, message: 'Conflicto de versión con el servidor.' } };
+        let body: unknown;
+        try {
+          body = await response.json();
+        } catch {
+          body = undefined;
+        }
+        return { ok: false, error: { kind: 'conflict', status: 409, message: 'Conflicto de versión con el servidor.', body } };
+      }
+      if (response.status === 401) {
+        return { ok: false, error: { kind: 'unauthorized', status: 401, message: 'Sesión no válida o expirada.' } };
+      }
+      if (response.status === 403) {
+        return { ok: false, error: { kind: 'forbidden', status: 403, message: 'No tiene permiso sobre este registro.' } };
+      }
+      if (response.status === 429) {
+        const retry = Number(response.headers.get('Retry-After'));
+        return {
+          ok: false,
+          error: {
+            kind: 'rate_limited',
+            status: 429,
+            message: 'Demasiados intentos. Espere un momento.',
+            retryAfterSec: Number.isFinite(retry) && retry > 0 ? retry : undefined,
+          },
+        };
+      }
+      if (response.status >= 500) {
+        return { ok: false, error: { kind: 'server', status: response.status, message: `Error del servidor (${response.status}).` } };
       }
       if (!response.ok) {
         return {
