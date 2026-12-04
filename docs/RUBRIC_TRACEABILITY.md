@@ -5,8 +5,51 @@
 - **parcial:** el código existe y hay pruebas automáticas, pero falta evidencia en un dispositivo con Expo Go.
 - **verificado:** hay evidencia real del entorno indicado.
 
-**Última actualización:** 2026-12-03 (Fase 4).
-**Decisión vigente:** Expo SQLite sin SQLCipher + AES-256-GCM por registro (expo-crypto) + SecureStore para las claves. Se desarrolla en Expo Go.
+**Última actualización:** 2026-12-03 (Fase 5, auditoría final). La tabla de esta primera sección es la evaluación vigente; las secciones siguientes conservan el historial de fases.
+**Decisión vigente:** Expo SQLite sin SQLCipher + AES-256-GCM por registro (expo-crypto) + SecureStore para las claves. Expo Go para desarrollo; APK independiente con EAS Build (perfil `preview`) para la entrega.
+
+## Evaluación final con evidencia (Fase 5, 2026-12-03)
+
+Criterios y pesos comprobados contra `docs/Mobile_Development_Final_Project_Specification.pdf` §6.0: 25 / 20 / 25 / 20 / 10. **Coinciden.**
+
+**Estados:**
+- **PASS:** evidencia automática suficiente para lo que el requisito exige sin dispositivo.
+- **PARTIAL:** implementado y probado automáticamente, pero la rúbrica exige ejecución en el dispositivo.
+- **NOT VERIFIED:** solo puede comprobarse en el dispositivo o en vivo.
+- **FAIL:** incumplido.
+
+Evidencia física: **ninguna todavía** (QA Android prevista el 2026-12-04, `docs/ANDROID_QA_CHECKLIST.md`). No se asigna nota.
+
+| Requisito (especificación) | Implementación y rutas | Prueba automática | Dispositivo | Estado | Acción pendiente |
+|---|---|---|---|---|---|
+| **Navigation Graph & Screen States (25 %)** | | | | | |
+| Máquina de estados Loading / Success / Error / Offline | `src/core/screen-state.ts`, `features/shared/local-data-view-model.ts`, `ui/components/states.tsx` | `presentation.test.ts`, `view-model.test.ts` | — | PARTIAL | Capturar los 4 estados en el APK (QA A4, C1) |
+| Grafo de navegación (pestañas + stack + modal de cámara + no encontrado) | `src/app/**`, `src/app/_layout.tsx`, `(tabs)/_layout.tsx` | Rutas tipadas; exports de iOS y Android correctos | — | PARTIAL | Botón Atrás de Android (QA D4); dibujarlo en la defensa |
+| Desacoplamiento MVVM | `core/view-model.ts`, `use-view-model.ts`; las vistas no importan red, SQL ni cripto (grep de la auditoría) | `view-model.test.ts`, pruebas de ViewModels | n/a | PASS | — |
+| Estados de sincronización distintos (sin red, servidor caído, sesión, error) | `data/sync/sync-engine.ts`, `features/shared/sync-status.ts` | `sync-engine.test.ts` (con 5 casos nuevos de túnel o gateway, V-03) | — | PARTIAL | QA C1, D8, D10 |
+| **Offline Sync & Memory Safety (20 %)** | | | | | |
+| Escritura local + outbox atómicos; cola persistente | `data/local-store.ts` (`commit`) | `local-store.test.ts` (rollback) | — | PARTIAL | Arranque offline en frío (QA C5–C6) |
+| Sincronización al reconectar, idempotente, ordenada, con reintentos acotados y conflictos visibles | `sync-engine.ts`, `server/sync-server.js` | `sync-engine.test.ts` y `logistics-persistence.test.ts` contra el servidor real por HTTP | — | PARTIAL | QA C9–C10 a través de ngrok |
+| Sin fugas en rotación o segundo plano; liberación de recursos | `ViewModel.detach/track`, `AbortController`, `SyncEngine.stop`, borrador al pasar a segundo plano | `view-model.test.ts`, `quote-editor-view-model.test.ts` | — | NOT VERIFIED | QA D1–D3, D7 (no hay perfilado de memoria en el dispositivo) |
+| Cero excepciones de red sin manejar | `infrastructure/network/http-client.ts` (Result, nunca lanza); `catch` en el esqueleto (V-10) | `http-client.test.ts` | — | PASS | — |
+| **Mobile Security & KeyStore Audit (25 %)** | | | | | |
+| SQLite cifrado (datos comerciales) | AES-256-GCM por registro, AAD `tabla:id` (`security/data-cipher.ts`, `local-store.ts`). **No** es la base cifrada completa: inventario de metadatos en `SECURITY.md` | `local-store.test.ts` (volcado sin texto en claro, manipulación detectada); usa AES de Node, no el nativo | — | PARTIAL | QA A7: muestra `v1:` en el APK (AES nativo + KeyStore) |
+| Claves y tokens en KeyStore/Keychain, sin claves en texto plano | `storage/secure-kv.ts` (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`), `session-store.ts`, `allowBackup=false` | `sync-engine.test.ts` (sesión), `local-store.test.ts` (`KEY_LOST`, `KEY_MISMATCH`) | — | PARTIAL | QA A5–A6 (sesión restaurada tras matar la app) |
+| Sin secretos embebidos; enrutamiento dinámico por proxy | Solo la URL pública en `EXPO_PUBLIC_SYNC_URL`; credenciales en el servidor | Barrido de la auditoría: archivos, historial de Git y bundle Hermes sin secretos | n/a | PASS | — |
+| Prevención de robo de datos locales | Cifrado + KeyStore + `allowBackup=false`. **Sin bloqueo propio de la app**; cerrar sesión no oculta los datos (V-05, aceptado) | Revisión de código | — | PARTIAL | Declararlo en la defensa; RFC de `expo-local-authentication` si se quiere cerrar |
+| Prevención de ingeniería inversa (documentada) | Sin secretos en el cliente; amenazas en `SECURITY.md` (sin promesa absoluta) | Inspección del bundle | n/a | PASS (documental) | — |
+| Deep links / intents vulnerables | Esquema `velocity://`; id validado en cada ViewModel; una sola actividad exportada | `quote-editor-view-model.test.ts` (`../../etc`); introspección del manifiesto | — | PARTIAL | Abrir `velocity://quote/../x` en el APK |
+| Backend: autenticación, autorización y límites | scrypt, tokens con hash, aislamiento por organización, `TRUST_PROXY` corregido (V-01) | `sync-server.test.ts` (2 casos nuevos); prueba de humo aislada | n/a | PASS (integración local) | — |
+| Hardware seguro (cámara) | `features/shipments/evidence-camera-*`, `storage/encrypted-file-vault.ts`; permiso contextual, sin micrófono | `evidence-camera-view-model.test.ts` | — | PARTIAL | QA D5–D7 |
+| [DEPENDENCY RFC] | `docs/DEPENDENCY_RFC.md`; la auditoría no agregó dependencias | n/a | n/a | PASS | — |
+| Constitución `CLAUDE.md` en la raíz | `CLAUDE.md` | n/a | n/a | PASS | — |
+| **Functional Community Mobile Solution (20 %)** | | | | | |
+| Necesidad comunitaria definida (logística en Nicaragua) | `CLAUDE.md` §1, dominio logístico | Suites de dominio | n/a | PASS | — |
+| Cotizaciones FCL / LCL / FTL / LTL, cargos, cálculos, USD/NIO, vigencia Managua | `domain/*`, `features/quotes/*` | `logistics-domain`, `pricing-engine`, `quote-rules`, `dates`, `service-form` | — | PARTIAL | QA B1–B10 |
+| PDF comercial sin datos internos | `domain/commercial-quote*.ts`, `infrastructure/documents/*` | `commercial-quote.test.ts` | — | PARTIAL | QA B11–B12 (V-08) |
+| Cotización aceptada → envío sin duplicados | `shipment-conversion.ts`, `local-repositories.ts` | `logistics-persistence.test.ts` | — | PARTIAL | QA B14–B15 |
+| App pulida y desplegada en emulador o dispositivo | APK `preview` (`eas.json`); tema nativo oscuro (V-04) | Exports correctos; expo-doctor 20/20 | **Pendiente** | NOT VERIFIED | Compilar e instalar; ícono genérico (V-09) |
+| **Live Defense & Offline Drop Demo (10 %)** | `docs/DEMO_RUNBOOK.md` | n/a | Ensayo pendiente | NOT VERIFIED | Ensayo cronometrado + video de respaldo |
 
 **Comprobaciones de la Fase 4 (integración comercial y operativa), 2026-12-03, Windows:**
 

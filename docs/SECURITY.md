@@ -21,7 +21,7 @@
 | Enumeración de usuarios | Un usuario inexistente se compara contra un hash ficticio del mismo costo; la respuesta es idéntica (`401 invalid_credentials`) |
 | Tokens de sesión | 256 bits aleatorios (`randomBytes`). El servidor guarda **solo el SHA-256**, así que una copia de `state.json` no permite reutilizarlos |
 | Expiración | 8 h (`expiresAt` en la respuesta). Un token vencido responde `401 session_expired` y se elimina. `POST /auth/logout` revoca el token |
-| Límite de intentos | Login: 10 por IP y 5 fallos por cuenta cada 15 min (`429` + `Retry-After`). API: 300 solicitudes/min por IP. Detrás de ngrok, `TRUST_PROXY=1` usa `X-Forwarded-For` |
+| Límite de intentos | Login: 10 por IP y 5 fallos por cuenta cada 15 min (`429` + `Retry-After`). API: 300 solicitudes/min por IP. Detrás de ngrok, `TRUST_PROXY=1` usa **la última** entrada de `X-Forwarded-For` (la que agrega el proxy); las anteriores las controla el cliente y se ignoran (auditoría V-01, 2026-12-03) |
 | Registros (logs) | Solo método y ruta. Nunca cabeceras, cuerpos, tokens, contraseñas ni parámetros de consulta |
 
 ## Autorización
@@ -64,6 +64,27 @@
 4. **Sesión vencida o revocada (401):** se elimina el token, el estado pasa a *Inicie sesión* y **se conservan** todos los cambios y la cola. No hay reintentos automáticos sin credenciales; al volver a iniciar sesión se reanuda el envío en orden.
 5. **Cerrar sesión** revoca el token en el servidor (si es alcanzable) y lo borra del dispositivo; los datos locales se conservan.
 6. **Limitación:** no hay un flujo para transferir un dispositivo a otra cuenta. Requeriría borrar el espacio de trabajo local y está fuera de esta fase, porque no se reinician bases de datos.
+7. **Acceso a datos locales (aclarado en la auditoría final, hallazgo V-05).** La sesión autoriza **la sincronización**, no la lectura local. Quien tenga el teléfono **desbloqueado** puede abrir Velocity y ver los datos guardados, con o sin sesión y también después de *Cerrar sesión*. Controles vigentes: clave en KeyStore/Keychain solo legible con el dispositivo desbloqueado y solo en este dispositivo, `allowBackup=false`, cifrado por registro (una copia del archivo SQLite no es legible sin la clave). **No** existe bloqueo propio de la app (PIN o biometría). Añadirlo requiere `expo-local-authentication` y, por tanto, un [DEPENDENCY RFC] aprobado; queda como recomendación para después de la entrega.
+
+## Metadatos que quedan en claro en SQLite (inventario de la auditoría final)
+
+El archivo `velocity.db` **no está cifrado completo**: se cifra cada carga comercial (`payload`). Una copia del archivo (dispositivo con root o extracción forense) revela solo lo siguiente:
+
+| Tabla | Columnas en claro | Qué puede inferirse |
+|---|---|---|
+| `quotes`, `shipments` | `id`, `version`, `synced_version`, `updated_at` | Cantidad de registros, ritmo de edición, si hay cambios sin sincronizar. Los ids de los datos sintéticos (`DEMO-Q-0001`) son legibles; los nuevos son UUID |
+| `shipments` | `id` = `s-<id de la cotización>` | **Qué cotización generó cada envío** (vínculo, sin montos ni cliente) |
+| `sync_outbox` | `entity`, `entity_id`, `seq`, `base_version`, `entity_version`, `attempts`, `status`, `last_error`, fechas | Qué registros tienen cambios pendientes y en qué orden. `last_error` contiene solo mensajes genéricos ("Error del servidor (500).") |
+| `drafts` | `id` (`new` o id de la cotización), `updated_at` | Que existe un borrador y de qué cotización |
+| `app_meta` | `sync_cursor`, `key_check` (cifrado) | Posición de sincronización |
+| Todas | Longitud del texto cifrado | Tamaño aproximado de cada registro |
+
+Archivos auxiliares: el modo WAL (`velocity.db-wal`) y las páginas libres contienen las mismas filas, es decir, solo texto cifrado y los metadatos anteriores. Los PDF comerciales son archivos en claro temporales en la caché (`quote-exports/`), borrados tras compartir, al salir de la pantalla y en cada arranque. La foto de la cámara existe en claro solo hasta que se cifra (se borra en `finally`).
+
+## Auditoría final (2026-12-03): cambios de seguridad
+
+- **V-01 (alta):** `TRUST_PROXY` tomaba la **primera** dirección de `X-Forwarded-For`, que controla el cliente. Rotándola se evitaban los límites por IP del login y de la API a través de ngrok. Ahora se usa la última. Pruebas: `sync-server.test.ts` → "client address behind a trusted proxy".
+- **V-03 (media):** las respuestas del túnel (HTML 404 de un endpoint de ngrok apagado, 502/504 con el backend detenido) se mostraban como "Error" o "Error del servidor", y un 502 en mitad del envío gastaba intentos. Ahora se clasifican como **Servidor caído** y no consumen intentos. Pruebas: `sync-engine.test.ts`.
 
 ## Integridad de la sincronización (sin cambios de diseño, ahora con más pruebas)
 

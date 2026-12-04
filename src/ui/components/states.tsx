@@ -13,16 +13,19 @@ export function Skeleton({ height = 72, radius = radii.lg }: { readonly height?:
   useEffect(() => {
     let loop: Animated.CompositeAnimation | null = null;
     let cancelled = false;
-    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
-      if (reduce || cancelled) return;
-      loop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: true }),
-          Animated.timing(opacity, { toValue: 0.55, duration: 700, useNativeDriver: true }),
-        ]),
-      );
-      loop.start();
-    });
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduce) => {
+        if (reduce || cancelled) return;
+        loop = Animated.loop(
+          Animated.sequence([
+            Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: true }),
+            Animated.timing(opacity, { toValue: 0.55, duration: 700, useNativeDriver: true }),
+          ]),
+        );
+        loop.start();
+      })
+      // No reading available: keep the static placeholder instead of an unhandled rejection.
+      .catch(() => undefined);
     return () => {
       cancelled = true;
       loop?.stop();

@@ -180,6 +180,45 @@ describe('sync server: authentication and authorization', () => {
   });
 });
 
+describe('sync server: client address behind a trusted proxy (TRUST_PROXY)', () => {
+  // Audit V-01: the proxy (ngrok) APPENDS the real client address to X-Forwarded-For;
+  // everything to its left is supplied by the client and must never key the rate limit.
+  const PROXY_SEEN_CLIENT = '203.0.113.7';
+  let s: Running;
+  afterEach(async () => {
+    await s.close();
+  });
+
+  it('cannot be bypassed by rotating a spoofed X-Forwarded-For prefix', async () => {
+    s = await start({ trustProxy: true, loginLimit: 3 });
+    const statuses: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const res = await call(s.base, '/auth/login', {
+        method: 'POST',
+        // Different usernames avoid the per-account limiter: only the per-IP limit is under test.
+        body: { username: `spray${i}.demo`, password: 'incorrecta-123' },
+        headers: { 'X-Forwarded-For': `198.51.100.${i}, ${PROXY_SEEN_CLIENT}` },
+      });
+      statuses.push(res.status);
+    }
+    expect(statuses).toEqual([401, 401, 401, 429, 429]);
+  });
+
+  it('keeps distinct real clients independent and ignores the header when not trusted', async () => {
+    s = await start({ trustProxy: true, loginLimit: 1 });
+    const as = (ip: string) =>
+      call(s.base, '/auth/login', { method: 'POST', body: { username: 'nadie.demo', password: 'incorrecta-123' }, headers: { 'X-Forwarded-For': ip } });
+    expect((await as('203.0.113.1')).status).toBe(401);
+    expect((await as('203.0.113.2')).status).toBe(401);
+    expect((await as('203.0.113.1')).status).toBe(429);
+    await s.close();
+
+    s = await start({ trustProxy: false, loginLimit: 1 });
+    expect((await as('203.0.113.1')).status).toBe(401);
+    expect((await as('203.0.113.2')).status).toBe(429); // same socket address: header ignored
+  });
+});
+
 describe('sync server: persistence', () => {
   it('keeps records and sessions across a process restart, without plaintext tokens', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'velocity-server-'));

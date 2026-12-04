@@ -67,6 +67,27 @@ export function backoffMs(attempts: number): number {
 const isTransportFailure = (e: NetworkError) => e.kind === 'unreachable' || e.kind === 'timeout' || e.kind === 'offline';
 
 /**
+ * 502/503/504: a gateway (the ngrok tunnel) answered for a backend that is down
+ * or overloaded. Like a transport failure, it says nothing about the operation,
+ * so it must not spend retry attempts (audit V-03).
+ */
+const isGatewayFailure = (e: Pick<NetworkError, 'kind' | 'status'>) =>
+  e.kind === 'server' && (e.status === 502 || e.status === 503 || e.status === 504);
+
+/**
+ * /health is public and the Velocity server always answers it with JSON. Any
+ * other answer (a tunnel HTML page, a 404 from a stopped ngrok endpoint, a
+ * gateway error) means the sync server is not the one answering: unavailable.
+ */
+function healthFailure(error: NetworkError | null): Pick<NetworkError, 'kind' | 'status' | 'message' | 'retryAfterSec'> {
+  if (!error) return { kind: 'unreachable', message: '' };
+  if (error.kind === 'timeout' || error.kind === 'offline' || error.kind === 'rate_limited' || isGatewayFailure(error)) {
+    return error;
+  }
+  return { kind: 'unreachable', status: error.status, message: '' };
+}
+
+/**
  * Offline-first synchronization (CLAUDE.md §4).
  * - Triggers: reconnection, app returning to foreground, local writes, manual.
  * - One run at a time; a request during a run schedules exactly one follow-up.
@@ -223,7 +244,7 @@ export class SyncEngine extends MutableObservable<SyncStatus> {
     const health = await http.request<{ ok: boolean }>('/health', { signal, timeoutMs: 4000 });
     if (!health.ok || health.value?.ok !== true) {
       if (!health.ok && health.error.kind === 'cancelled') return;
-      this.reportTransportFailure(health.ok ? { kind: 'invalid_response', message: '' } : health.error);
+      this.reportTransportFailure(healthFailure(health.ok ? null : health.error));
       return;
     }
     this.update({ serverReachable: true });
@@ -254,7 +275,7 @@ export class SyncEngine extends MutableObservable<SyncStatus> {
         this.scheduleRetry(Math.max(5_000, (error.retryAfterSec ?? 30) * 1000));
         return;
       case 'server':
-        if (error.status === 503) {
+        if (isGatewayFailure(error)) {
           this.update({ phase: 'server_unreachable', serverReachable: false, lastError: 'Servidor de sincronización no disponible.' });
         } else {
           this.update({ phase: 'server_error', serverReachable: true, lastError: `Error del servidor (${error.status ?? '5xx'}).` });
@@ -345,7 +366,7 @@ export class SyncEngine extends MutableObservable<SyncStatus> {
         await this.handleUnauthorized();
         return false;
       }
-      if (isTransportFailure(error) || error.kind === 'rate_limited' || (error.kind === 'server' && error.status === 503)) {
+      if (isTransportFailure(error) || error.kind === 'rate_limited' || isGatewayFailure(error)) {
         this.reportTransportFailure(error);
         return false;
       }

@@ -1,0 +1,50 @@
+# EAS Build upload filter. When this file exists EAS IGNORES .gitignore,
+# so every .gitignore rule is repeated here, plus build-only exclusions.
+# The mobile build needs only: package.json, package-lock.json, app.json, eas.json,
+# tsconfig.json, eslint.config.js, src/, assets/.
+
+# --- same as .gitignore ---
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+*.tsbuildinfo
+example
+/ios
+/android
+
+# --- environment files (the sync URL comes from eas.json; nothing secret is needed) ---
+.env
+.env.*
+
+# --- demonstration server: users, sessions and records must never leave this PC ---
+server/
+
+# --- local databases, generated documents and evidence ---
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.pdf
+*.tmp
+
+# --- documentation and tooling not needed to build the app ---
+docs/
+.claude/
+.vscode/
+coverage/

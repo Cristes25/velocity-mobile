@@ -223,10 +223,17 @@ function createServer({
   let dummyHash = null;
   const getDummyHash = () => (dummyHash ??= hashPassword('velocity-dummy-password', scryptParams));
 
+  /**
+   * Rate-limit key. Behind ONE trusted proxy (the ngrok agent), only the LAST
+   * X-Forwarded-For entry is trustworthy: the proxy appends the address it saw,
+   * while anything to its left is supplied by the client and could be rotated to
+   * bypass the limits (audit V-01).
+   */
   function clientIp(req) {
     if (trustProxy) {
-      const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-      if (forwarded) return forwarded;
+      const entries = String(req.headers['x-forwarded-for'] || '').split(',').map((e) => e.trim()).filter(Boolean);
+      const last = entries[entries.length - 1];
+      if (last && last.length <= 64) return last;
     }
     return req.socket.remoteAddress || 'unknown';
   }

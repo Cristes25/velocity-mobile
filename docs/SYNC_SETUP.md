@@ -138,4 +138,4 @@ Desde Safari en el iPhone, abrir `https://SU-DOMINIO.ngrok-free.app/health` tamb
 | `PORT` | 4000 | API (el único puerto que se tunela) |
 | `CONTROL_PORT` | 4001 | Controles de demostración, siempre en 127.0.0.1 |
 | `HOST` | 127.0.0.1 | Use `0.0.0.0` **solo** para pruebas por LAN con HTTP |
-| `TRUST_PROXY` | (vacío) | `1` detrás de ngrok, para limitar intentos por cliente real. No lo use con `HOST=0.0.0.0` |
+| `TRUST_PROXY` | (vacío) | `1` detrás de ngrok, para limitar intentos por cliente real (se usa la **última** entrada de `X-Forwarded-For`, la que agrega ngrok). No lo use con `HOST=0.0.0.0`: sin proxy delante, el cliente controlaría esa cabecera |

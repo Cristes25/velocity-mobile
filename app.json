@@ -6,13 +6,15 @@
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "velocity",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#100D1C",
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "edu.cop3655.velocity"
     },
     "android": {
       "package": "edu.cop3655.velocity",
+      "versionCode": 1,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",

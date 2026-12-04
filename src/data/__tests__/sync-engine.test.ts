@@ -342,6 +342,40 @@ describe('SyncEngine failure handling (scripted transport)', () => {
     engine.stop();
   });
 
+  // Audit V-03: with ngrok in front, a stopped backend answers 502/504 and a stopped tunnel
+  // answers an HTML page (often 404). Both mean "server not available", not "server rejected".
+  it.each([
+    ['ngrok endpoint offline (HTML 404)', { kind: 'http', status: 404, message: '' }],
+    ['tunnel up, backend down (502)', { kind: 'server', status: 502, message: '' }],
+    ['gateway timeout (504)', { kind: 'server', status: 504, message: '' }],
+    ['HTML page with status 200', { kind: 'invalid_response', message: '' }],
+  ] as const)('reports %s on /health as server unavailable and keeps the operation', async (_label, error) => {
+    const l = await local();
+    await l.quotes.create(input);
+    const http = scripted(() => ({ ok: false, error: { ...error } }));
+    const engine = new SyncEngine(l.store, http, l.session, l.connectivity, () => () => undefined);
+    await engine.run();
+    expect(engine.getState().phase).toBe('server_unreachable');
+    expect(engine.getState().serverReachable).toBe(false);
+    const [op] = (await l.store.listOperations()).items;
+    expect(op).toMatchObject({ status: 'pending', attempts: 0 });
+    engine.stop();
+  });
+
+  it('does not spend retry attempts when the gateway fails in the middle of a push (502)', async () => {
+    const l = await local();
+    await l.quotes.create(input);
+    const http = scripted((path) =>
+      path === '/health' ? ok({ ok: true }) : { ok: false, error: { kind: 'server', status: 502, message: '' } },
+    );
+    const engine = new SyncEngine(l.store, http, l.session, l.connectivity, () => () => undefined);
+    for (let i = 0; i < MAX_ATTEMPTS + 1; i++) await engine.run();
+    const [op] = (await l.store.listOperations()).items;
+    expect(op).toMatchObject({ status: 'pending', attempts: 0 });
+    expect(engine.getState().phase).toBe('server_unreachable');
+    engine.stop();
+  });
+
   it('marks forbidden operations failed immediately instead of retrying', async () => {
     const l = await local();
     await l.quotes.create(input);
